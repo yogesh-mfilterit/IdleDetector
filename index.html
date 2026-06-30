@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UA + IdleDetector Check</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 60px;
+            background: #0f0f1a;
+            color: #fff;
+        }
+        #result {
+            margin: 40px auto;
+            padding: 35px;
+            border-radius: 12px;
+            max-width: 520px;
+            font-size: 1.3em;
+            text-align: left;
+        }
+        .human { background: #1a3c2e; border: 3px solid #22c55e; }
+        .bot { background: #3c1a1a; border: 3px solid #ef4444; }
+        .unknown { background: #3c331a; border: 3px solid #eab308; }
+        button {
+            padding: 16px 36px;
+            font-size: 1.1em;
+            background: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        code { color: #a5b4fc; }
+        small { color: #aaa; display:block; margin-top: 20px; max-width: 520px; margin-left:auto; margin-right:auto; }
+    </style>
+</head>
+<body>
+    <h1>UA + IdleDetector Check</h1>
+    <p>Checks if User-Agent claims Chrome, and if so, whether <code>IdleDetector</code> is present (cross-consistency check).</p>
+
+    <button onclick="runCheck()">Run Check</button>
+
+    <div id="result"></div>
+
+    <script>
+        async function runCheck() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = '';
+            resultDiv.textContent = "Checking...";
+
+            const ua = navigator.userAgent;
+            const claimsChrome = /Chrome\//.test(ua) && !/Edg\//.test(ua) && !/OPR\//.test(ua);
+            const hasIdleDetector = 'IdleDetector' in window;
+
+            let canInstantiate = null; // null = not applicable (non-chrome UA)
+            if (claimsChrome) {
+                try {
+                    new IdleDetector();
+                    canInstantiate = true;
+                } catch (e) {
+                    canInstantiate = false;
+                }
+            }
+
+            let status, label, detail;
+
+            if (!claimsChrome) {
+                status = 'unknown';
+                label = '⚪ Not Chrome — Check Skipped';
+                detail = 'This check only applies when the User-Agent claims to be Chrome. No verdict for other browsers.';
+            } else if (hasIdleDetector && canInstantiate) {
+                status = 'human';
+                label = '✅ Consistent (Chrome + IdleDetector present)';
+                detail = 'User-Agent claims Chrome and IdleDetector API is present/usable. Consistent — but note: real headless Chrome bots will also pass this.';
+            } else {
+                status = 'bot';
+                label = '🤖 Inconsistent (Chrome claimed, IdleDetector missing/blocked)';
+                detail = 'User-Agent claims Chrome but IdleDetector API is missing or could not be instantiated. Could indicate spoofing, an older Chrome version, or simply a user who denied the permission prompt.';
+            }
+
+            resultDiv.className = status;
+            resultDiv.innerHTML = `
+                <h2>${label}</h2>
+                <p><strong>User-Agent:</strong><br><code>${ua}</code></p>
+                <p><strong>Claims Chrome:</strong> ${claimsChrome ? 'Yes' : 'No'}</p>
+                <p><strong>IdleDetector Present:</strong> ${hasIdleDetector ? 'Yes' : 'No'}</p>
+                <p><strong>Can Instantiate:</strong> ${canInstantiate === null ? 'N/A' : (canInstantiate ? 'Yes' : 'No')}</p>
+                <p>${detail}</p>
+            `;
+        }
+    </script>
+</body>
+</html>
